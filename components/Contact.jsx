@@ -28,11 +28,11 @@ export default function Contact() {
               </div>
               <div className="contact__row">
                 <span>Call</span>
-                <a href="tel:+918050130969">+91 80501 30969</a>
+                <a href="tel:+919113253754">+91 91132 53754</a>
               </div>
               <div className="contact__row">
                 <span>More</span>
-                <strong>+91 91132 53754 · +91 63666 10809</strong>
+                <strong>+91 63666 10809</strong>
               </div>
               <div className="contact__row">
                 <span>Studio</span>
