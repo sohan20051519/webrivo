@@ -87,6 +87,10 @@ const SERVICES = [
     ],
   },
 ];
+const CUSTOM_SERVICE = "Something custom";
+const ENQUIRY_ENDPOINT = "https://formsubmit.co/ajax/support@webrivo.in";
+const ENQUIRY_CC = "webrivo.official@gmail.com";
+const EMPTY_ENQUIRY = { name: "", phone: "", email: "", service: "", details: "" };
 const useIso = typeof window !== "undefined" ? React.useLayoutEffect : React.useEffect;
 const REDUCE = "(prefers-reduced-motion: reduce)";
 const FACETS = Array.from({ length: 32 }, (_, i) => i);
@@ -155,27 +159,52 @@ function TapeLanding({
   const ctxRef = React.useRef(null);
   const uid = React.useId().replace(/[^a-zA-Z0-9]/g, "");
   const [added, setAdded] = React.useState(-1);
-  const [email, setEmail] = React.useState("");
+  const [enquiry, setEnquiry] = React.useState(EMPTY_ENQUIRY);
+  const setField = (e) => {
+    const { name, value } = e.target;
+    setEnquiry((prev) => ({ ...prev, [name]: value }));
+  };
   const [submitting, setSubmitting] = React.useState(false);
   const [submitStatus, setSubmitStatus] = React.useState(null);
 
-  const handleNewsletterSubmit = async (e) => {
+  const handleEnquirySubmit = async (e) => {
     e.preventDefault();
-    if (!email.trim() || submitting) return;
+    if (submitting) return;
+    const payload = {
+      name: enquiry.name.trim(),
+      phone: enquiry.phone.trim(),
+      email: enquiry.email.trim(),
+      service: enquiry.service
+    };
+    const details = enquiry.details.trim();
+    if (details || enquiry.service === CUSTOM_SERVICE) payload.details = details;
+    if (Object.values(payload).some((value) => !value)) {
+      setSubmitStatus("incomplete");
+      return;
+    }
+    const honey = e.currentTarget.elements._honey.value;
     setSubmitting(true);
     setSubmitStatus(null);
     try {
-      const res = await fetch("https://formspree.io/f/xlgrlddg", {
+      const res = await fetch(ENQUIRY_ENDPOINT, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
           "Accept": "application/json"
         },
-        body: JSON.stringify({ email: email.trim() })
+        body: JSON.stringify({
+          ...payload,
+          _cc: ENQUIRY_CC,
+          _subject: `New enquiry: ${payload.service} from ${payload.name}`,
+          _template: "table",
+          _honey: honey
+        })
       });
-      if (res.ok) {
+      // FormSubmit reports failures (e.g. an unactivated form) in the body, so res.ok alone isn't enough.
+      const result = await res.json();
+      if (res.ok && String(result.success) === "true") {
         setSubmitStatus("success");
-        setEmail("");
+        setEnquiry(EMPTY_ENQUIRY);
       } else {
         setSubmitStatus("error");
       }
@@ -694,27 +723,43 @@ function TapeLanding({
             to last
           </div><Daisy petals={8} color={C.sage} center={C.forest} className="ht-d1" /><Daisy petals={6} color={C.off} center={C.muted} className="ht-d2" /><Daisy petals={10} color={C.white} center={C.forest} className="ht-d3" /><Daisy petals={6} color={C.muted} center={C.white} className="ht-d4" /><Daisy petals={8} color={C.sage} center={C.muted} className="ht-d5" /></div></section><ServicesBento onSelectContact={go("hello")} /><footer className="ht-foot ht-grainy" data-sec="hello"><div className="ht-join ht-join-duct" aria-hidden="true"><i className="ht-join-in" /></div><div className="ht-foot-top"><div><p className="ht-label">04 &mdash; Say hello</p><p className="ht-foot-h">New work, local SEO notes, zero spam.</p></div><form
     className="ht-form"
-    onSubmit={handleNewsletterSubmit}
-  ><label className="ht-sr" htmlFor={uid + "em"}>
-              Email address
-            </label><input
-              id={uid + "em"}
-              name="email"
-              type="email"
-              required
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="you@example.com"
-              className="ht-input"
-              disabled={submitting || submitStatus === "success"}
-            /><button
+    onSubmit={handleEnquirySubmit}
+  ><fieldset className="ht-fields" disabled={submitting || submitStatus === "success"}>
+              <legend className="ht-sr">Tell us about your project</legend>
+              <input type="text" name="_honey" tabIndex={-1} autoComplete="off" aria-hidden="true" style={{ display: "none" }} />
+              <div className="ht-field">
+                <label htmlFor={uid + "nm"}>Name</label>
+                <input id={uid + "nm"} name="name" type="text" autoComplete="name" required value={enquiry.name} onChange={setField} placeholder="Your name" className="ht-input" />
+              </div>
+              <div className="ht-field">
+                <label htmlFor={uid + "ph"}>Phone number</label>
+                <input id={uid + "ph"} name="phone" type="tel" autoComplete="tel" required pattern="[+]?[0-9 \(\)\-]{7,20}" title="Enter a valid phone number, e.g. +91 98765 43210" value={enquiry.phone} onChange={setField} placeholder="+91 98765 43210" className="ht-input" />
+              </div>
+              <div className="ht-field">
+                <label htmlFor={uid + "em"}>Email address</label>
+                <input id={uid + "em"} name="email" type="email" autoComplete="email" required value={enquiry.email} onChange={setField} placeholder="you@example.com" className="ht-input" />
+              </div>
+              <div className="ht-field">
+                <label htmlFor={uid + "sv"}>Service you need</label>
+                <select id={uid + "sv"} name="service" required value={enquiry.service} onChange={setField} className="ht-input ht-select">
+                  <option value="" disabled>Choose a service</option>
+                  {SERVICES.map((s) => <option key={s.num} value={s.title}>{s.title}</option>)}
+                  <option value={CUSTOM_SERVICE}>{CUSTOM_SERVICE}</option>
+                </select>
+              </div>
+              <div className="ht-field ht-field--wide">
+                <label htmlFor={uid + "dt"}>What do you need?{enquiry.service !== CUSTOM_SERVICE && " (optional)"}</label>
+                <textarea id={uid + "dt"} name="details" rows={3} required={enquiry.service === CUSTOM_SERVICE} value={enquiry.details} onChange={setField} placeholder="Tell us what you have in mind" className="ht-input ht-textarea" />
+              </div>
+            </fieldset><button
               type="submit"
               className="ht-btn"
               disabled={submitting || submitStatus === "success"}
             >
               {submitting ? "Sending…" : submitStatus === "success" ? "Sent ✓" : "Send it over"}
             </button><p className="ht-form-msg" aria-live="polite">
-              {submitStatus === "success" && <span style={{ color: "var(--wb-forest)" }}>✓ You're on the list. We'll be in touch!</span>}
+              {submitStatus === "success" && <span style={{ color: "var(--wb-forest)" }}>✓ Got it. We'll be in touch!</span>}
+              {submitStatus === "incomplete" && <span style={{ color: "#991b1b", fontSize: "16px" }}>Please fill in every field.</span>}
               {submitStatus === "error" && <span style={{ color: "#991b1b", fontSize: "16px" }}>Failed to send. Please email support@webrivo.in</span>}
             </p></form></div><div className="ht-word" aria-label={brand}>{Array.from(brand).map((ch, i) => <span key={i} className="ht-word-l" aria-hidden="true">{ch}<Tape kind="duct" x="50%" y="46%" w="72%" r={i % 2 ? 34 : -36} /></span>)}</div><div className="ht-foot-bar"><div className="ht-foot-addr"><div><p className="ht-label">Slv complex</p><p>Muddinapalya, Bangalore</p></div><div><p className="ht-label">Connect</p><a href="https://www.instagram.com/webrivo.in/" target="_blank" rel="noopener noreferrer">Instagram ↗</a></div></div><div className="ht-foot-meta"><p>&copy; 2026 WebRivo &mdash; Websites for local businesses.</p><a href="mailto:support@webrivo.in">support@webrivo.in</a> · <a href="tel:+918050130969">+91 80501 30969</a> · <a href="https://webrivo.in">webrivo.in</a> · <a href="https://www.instagram.com/webrivo.in/" target="_blank" rel="noopener noreferrer">@webrivo.in</a></div></div></footer></div>
 }
@@ -931,13 +976,22 @@ const CSS = `
 
 .ht-foot{background:var(--wb-sage);color:var(--wb-forest);padding:clamp(80px,8cqw,130px) clamp(16px,4cqw,64px) 26px;overflow:hidden}
 
-.ht-foot-top{position:relative;display:flex;flex-wrap:wrap;align-items:end;justify-content:space-between;gap:24px;max-width:1300px;margin:0 auto}
+.ht-foot-top{position:relative;display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;gap:24px;max-width:1300px;margin:0 auto}
 .ht-foot-h{font-weight:800;font-stretch:75%;text-transform:uppercase;font-size:clamp(34px,4.4cqw,64px);line-height:.88;max-width:13ch;margin-top:.3em}
-.ht-form{display:flex;flex-wrap:wrap;gap:10px;align-items:center;max-width:480px}
-.ht-input{flex:1 1 220px;min-width:0;height:50px;padding:0 20px;border:1px solid var(--wb-line);border-radius:var(--wb-pill);background:var(--wb-white);color:var(--wb-forest);font:inherit;font-size:15px;font-weight:500;transition:border-color .25s var(--wb-ease),box-shadow .25s var(--wb-ease)}
+.ht-form{display:flex;flex-wrap:wrap;gap:10px;align-items:center;flex:1 1 440px;min-width:0;max-width:560px}
+.ht-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 12px;flex:1 1 100%;min-width:0;margin:0;padding:0;border:0}
+.ht-field{display:flex;flex-direction:column;gap:6px;min-width:0}
+.ht-field--wide{grid-column:1/-1}
+.ht-field label{padding-left:20px;font-size:13px;font-weight:600}
+.ht-input{box-sizing:border-box;width:100%;min-width:0;height:50px;padding:0 20px;border:1px solid var(--wb-line);border-radius:var(--wb-pill);background:var(--wb-white);color:var(--wb-forest);font:inherit;font-size:16px;font-weight:500;transition:border-color .25s var(--wb-ease),box-shadow .25s var(--wb-ease)}
 .ht-input::placeholder{color:var(--wb-forest-45)}
 .ht-input:focus{border-color:var(--wb-forest);box-shadow:0 0 0 3px rgba(24,53,43,.08);outline:none}
-.ht-form-msg{flex-basis:100%;min-height:1.3em;font-family:var(--ht-hand);font-size:22px;font-weight:600;color:var(--wb-forest)}
+.ht-select{appearance:none;-webkit-appearance:none;padding-right:42px;text-overflow:ellipsis;cursor:pointer;background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='none' stroke='%2318352B' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M1 1.5l5 5 5-5'/></svg>");background-repeat:no-repeat;background-position:right 18px center}
+.ht-select:invalid{color:var(--wb-forest-70)}
+.ht-select option{color:var(--wb-forest)}
+.ht-textarea{height:auto;min-height:96px;padding:13px 20px;border-radius:24px;line-height:1.4;resize:vertical}
+.ht-form .ht-btn{order:1;margin-left:auto}
+.ht-form-msg{flex:1 1 0;min-width:0;line-height:1.2;min-height:1.3em;font-family:var(--ht-hand);font-size:22px;font-weight:600;color:var(--wb-forest)}
 .ht-word{position:relative;display:flex;justify-content:center;margin:clamp(30px,4cqw,60px) auto 0;font-weight:800;font-stretch:75%;font-variation-settings:"opsz" 96;font-size:clamp(110px,29cqw,470px);line-height:.78;color:var(--wb-muted);letter-spacing:-.02em}
 .ht-word-l{position:relative;display:inline-block}
 .ht-word .ht-tp{height:.11em;z-index:2}
@@ -957,6 +1011,7 @@ const CSS = `
 }
 @container ht (max-width:720px){
 .ht-nav-burger{display:flex}
+.ht-fields{grid-template-columns:1fr}
 .ht-nav-links{display:none}
 .ht-nav--mobile-open .ht-nav-in{position:relative;z-index:101}
 @keyframes ht-menu-slide{from{transform:translateX(100%)}to{transform:translateX(0)}}
