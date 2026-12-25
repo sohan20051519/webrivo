@@ -146,6 +146,58 @@ function Daisy({ petals, color, center, className }) {
   const rx = petals > 6 ? 11 : 15;
   return <svg className={"ht-daisy " + className} viewBox="-62 -62 124 124" aria-hidden="true"><g fill={C.white} stroke={C.white} strokeWidth="10" strokeLinejoin="round">{angles.map((a) => <ellipse key={a} cx="0" cy="-25" rx={rx} ry="25" transform={"rotate(" + a + ")"} />)}</g><g fill={color}>{angles.map((a) => <ellipse key={a} cx="0" cy="-25" rx={rx} ry="25" transform={"rotate(" + a + ")"} />)}</g><g fill={C.forest} opacity="0.08">{angles.map((a) => <ellipse key={a} cx="3" cy="-22" rx={rx * 0.5} ry="18" transform={"rotate(" + a + ")"} />)}</g><circle r="15" fill={center} /><g fill={C.forest} opacity="0.4"><circle cx="-5" cy="-4" r="2" /><circle cx="4" cy="-6" r="1.8" /><circle cx="6" cy="4" r="2" /><circle cx="-3" cy="6" r="1.6" /><circle cx="0" cy="0" r="1.6" /></g><ellipse cx="-16" cy="-34" rx="6" ry="13" fill={C.white} opacity="0.4" transform="rotate(-32 -16 -34)" /></svg>;
 }
+/* Shown over the form once an enquiry is sent: the button floods the block, then a roll tapes "Thank you" across it. */
+function ThankYou({ name, service, brand, onReset }) {
+  const ref = React.useRef(null);
+  useIso(() => {
+    const root = ref.current;
+    if (!root || window.matchMedia(REDUCE).matches) return;
+    const ctx = gsap.context(() => {
+      const q = gsap.utils.selector(root);
+      const [bg] = q(".ht-ty-bg");
+      const [tape] = q(".ht-ty-tape");
+      const [roll] = q(".ht-ty-roll");
+      const run = { flood: 0, p: 0 };
+      const draw = () => {
+        bg.style.clipPath = "circle(" + (run.flood * 150).toFixed(1) + "% at calc(100% - 54px) calc(100% - 24px))";
+        const w = tape.offsetWidth;
+        const d = roll.offsetWidth;
+        const x = -d * 0.6 + run.p * (w + d * 1.2);
+        tape.style.clipPath = "inset(-10% " + (100 - gsap.utils.clamp(0, 100, x / w * 100)).toFixed(2) + "% -10% 0)";
+        roll.style.transform = "translate(" + (x - d / 2).toFixed(1) + "px,-50%) rotate(" + (x / (d / 2) * 57.3).toFixed(1) + "deg)";
+      };
+      gsap.set(roll, { autoAlpha: 1 });
+      draw();
+      gsap.timeline({ onUpdate: draw, onComplete: () => { bg.style.clipPath = "none"; tape.style.clipPath = "none"; } })
+        .to(run, { flood: 1, duration: 0.7, ease: "power2.inOut" }, 0)
+        .to(run, { p: 1, duration: 1.2, ease: "power1.inOut" }, 0.45)
+        .set(roll, { autoAlpha: 0 }, 1.65)
+        .from(q(".ht-ty-word i"), { yPercent: 45, scaleY: 0.4, duration: 0.6, ease: "back.out(2.6)", stagger: 0.06 }, 0.78)
+        .fromTo(q(".ht-ty-lane"), { rotation: -6 }, { keyframes: { rotation: [-6, -4.4, -6.6, -6] }, duration: 0.5, ease: "power1.out" }, 1.5)
+        .from(q(".ht-ty-daisy"), { scale: 0, rotation: -160, duration: 0.8, ease: "back.out(2.2)", stagger: 0.09 }, 1.4)
+        .from(q(".ht-ty-hand"), { clipPath: "inset(-20% 100% -20% 0)", duration: 0.7, ease: "power1.inOut" }, 1.6)
+        .from(q(".ht-ty-sub, .ht-ty-again"), { y: 12, autoAlpha: 0, duration: 0.45, ease: "power2.out", stagger: 0.1 }, 2.05);
+    }, root);
+    return () => ctx.revert();
+  }, []);
+  return <div ref={ref} className="ht-ty">
+    <div className="ht-ty-bg" aria-hidden="true" />
+    <Daisy petals={8} color={C.sage} center={C.forest} className="ht-ty-daisy ht-ty-d1" />
+    <Daisy petals={10} color={C.white} center={C.muted} className="ht-ty-daisy ht-ty-d2" />
+    <Daisy petals={6} color={C.muted} center={C.white} className="ht-ty-daisy ht-ty-d3" />
+    <div className="ht-ty-lane" aria-hidden="true">
+      <div className="ht-ty-tape"><span className="ht-ty-word">{Array.from("THANK YOU").map((ch, i) => <i key={i}>{ch === " " ? "\u00a0" : ch}</i>)}</span></div>
+      <div className="ht-ty-roll"><RollFace kind="masking" brand={brand} /></div>
+    </div>
+    <div className="ht-ty-foot">
+      <div className="ht-ty-note">
+        <p className="ht-ty-hand">Got it, {name}!</p>
+        <p className="ht-ty-sub">We&rsquo;ll be in touch about {service === CUSTOM_SERVICE ? "your custom project" : service.toLowerCase()}.</p>
+      </div>
+      <button type="button" className="ht-btn ht-ty-again" onClick={onReset}>Send another</button>
+    </div>
+  </div>;
+}
 function TapeLanding({
   height = "100svh",
   brand = "WEBRIVO",
@@ -169,6 +221,18 @@ function TapeLanding({
   };
   const [submitting, setSubmitting] = React.useState(false);
   const [submitStatus, setSubmitStatus] = React.useState(null);
+  const [sentEnquiry, setSentEnquiry] = React.useState(null);
+  const formRef = React.useRef(null);
+  const refocusForm = React.useRef(false);
+  const startNewEnquiry = () => {
+    refocusForm.current = true;
+    setSubmitStatus(null);
+  };
+  React.useEffect(() => {
+    if (submitStatus !== null || !refocusForm.current) return;
+    refocusForm.current = false;
+    formRef.current?.querySelector('input[name="name"]').focus({ preventScroll: true });
+  }, [submitStatus]);
 
   const handleEnquirySubmit = async (e) => {
     e.preventDefault();
@@ -197,6 +261,8 @@ function TapeLanding({
         },
         body: JSON.stringify({
           ...payload,
+          // FormSubmit's emails show addresses as "[email protected]", so send a copy that isn't recognised as one.
+          email_written_out: payload.email.replace("@", " [at] "),
           _cc: ENQUIRY_CC,
           _subject: `New enquiry: ${payload.service} from ${payload.name}`,
           _template: "table",
@@ -206,6 +272,7 @@ function TapeLanding({
       // FormSubmit reports failures (e.g. an unactivated form) in the body, so res.ok alone isn't enough.
       const result = await res.json();
       if (res.ok && String(result.success) === "true") {
+        setSentEnquiry({ name: payload.name.split(/\s+/)[0], service: payload.service });
         setSubmitStatus("success");
         setEnquiry(EMPTY_ENQUIRY);
       } else {
@@ -725,6 +792,7 @@ function TapeLanding({
             <br />
             to last
           </div><Daisy petals={8} color={C.sage} center={C.forest} className="ht-d1" /><Daisy petals={6} color={C.off} center={C.muted} className="ht-d2" /><Daisy petals={10} color={C.white} center={C.forest} className="ht-d3" /><Daisy petals={6} color={C.muted} center={C.white} className="ht-d4" /><Daisy petals={8} color={C.sage} center={C.muted} className="ht-d5" /></div></section><ServicesBento onSelectContact={go("hello")} /><footer className="ht-foot ht-grainy" data-sec="hello"><div className="ht-join ht-join-duct" aria-hidden="true"><i className="ht-join-in" /></div><div className="ht-foot-top"><div><p className="ht-label">04 &mdash; Say hello</p><p className="ht-foot-h">New work, local SEO notes, zero spam.</p></div><form
+    ref={formRef}
     className="ht-form"
     onSubmit={handleEnquirySubmit}
   ><fieldset className="ht-fields" disabled={submitting || submitStatus === "success"}>
@@ -764,7 +832,7 @@ function TapeLanding({
               {submitStatus === "success" && <span style={{ color: "var(--wb-forest)" }}>✓ Got it. We'll be in touch!</span>}
               {submitStatus === "incomplete" && <span style={{ color: "#991b1b", fontSize: "16px" }}>Please fill in every field.</span>}
               {submitStatus === "error" && <span style={{ color: "#991b1b", fontSize: "16px" }}>Failed to send. Please email support@webrivo.in</span>}
-            </p></form></div><div className="ht-word" aria-label={brand}>{Array.from(brand).map((ch, i) => <span key={i} className="ht-word-l" aria-hidden="true">{ch}<Tape kind="duct" x="50%" y="46%" w="72%" r={i % 2 ? 34 : -36} /></span>)}</div><div className="ht-foot-bar"><div className="ht-foot-addr"><div><p className="ht-label">Slv complex</p><p>Muddinapalya, Bangalore</p></div><div><p className="ht-label">Connect</p><a href="https://www.instagram.com/webrivo.in/" target="_blank" rel="noopener noreferrer">Instagram ↗</a></div></div><div className="ht-foot-meta"><p>&copy; 2026 WebRivo &mdash; Websites for local businesses.</p><a href="mailto:support@webrivo.in">support@webrivo.in</a> · <a href="tel:+918050130969">+91 80501 30969</a> · <a href="https://webrivo.in">webrivo.in</a> · <a href="https://www.instagram.com/webrivo.in/" target="_blank" rel="noopener noreferrer">@webrivo.in</a></div></div></footer></div>
+            </p>{submitStatus === "success" && sentEnquiry && <ThankYou {...sentEnquiry} brand={brand} onReset={startNewEnquiry} />}</form></div><div className="ht-word" aria-label={brand}>{Array.from(brand).map((ch, i) => <span key={i} className="ht-word-l" aria-hidden="true">{ch}<Tape kind="duct" x="50%" y="46%" w="72%" r={i % 2 ? 34 : -36} /></span>)}</div><div className="ht-foot-bar"><div className="ht-foot-addr"><div><p className="ht-label">Slv complex</p><p>Muddinapalya, Bangalore</p></div><div><p className="ht-label">Connect</p><a href="https://www.instagram.com/webrivo.in/" target="_blank" rel="noopener noreferrer">Instagram ↗</a></div></div><div className="ht-foot-meta"><p>&copy; 2026 WebRivo &mdash; Websites for local businesses.</p><a href="mailto:support@webrivo.in">support@webrivo.in</a> · <a href="tel:+918050130969">+91 80501 30969</a> · <a href="https://webrivo.in">webrivo.in</a> · <a href="https://www.instagram.com/webrivo.in/" target="_blank" rel="noopener noreferrer">@webrivo.in</a></div></div></footer></div>
 }
 const CSS = `
 .ht-root{
@@ -981,7 +1049,7 @@ const CSS = `
 
 .ht-foot-top{position:relative;z-index:1;display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;gap:24px;max-width:1300px;margin:0 auto}
 .ht-foot-h{font-weight:800;font-stretch:75%;text-transform:uppercase;font-size:clamp(34px,4.4cqw,64px);line-height:.88;max-width:13ch;margin-top:.3em}
-.ht-form{display:flex;flex-wrap:wrap;gap:10px;align-items:center;flex:1 1 440px;min-width:0;max-width:560px}
+.ht-form{position:relative;display:flex;flex-wrap:wrap;gap:10px;align-items:center;flex:1 1 440px;min-width:0;max-width:560px}
 .ht-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 12px;flex:1 1 100%;min-width:0;margin:0;padding:0;border:0}
 .ht-field{display:flex;flex-direction:column;gap:6px;min-width:0}
 .ht-field--wide{grid-column:1/-1}
@@ -998,6 +1066,26 @@ const CSS = `
 .ht-word{position:relative;pointer-events:none;display:flex;justify-content:center;margin:clamp(30px,4cqw,60px) auto 0;font-weight:800;font-stretch:75%;font-variation-settings:"opsz" 96;font-size:clamp(110px,29cqw,470px);line-height:.78;color:var(--wb-muted);letter-spacing:-.02em}
 .ht-word-l{position:relative;display:inline-block}
 .ht-word .ht-tp{height:.11em;z-index:2}
+.ht-ty{position:absolute;inset:-1px;z-index:2;overflow:hidden;border-radius:24px;container-type:inline-size;color:var(--wb-off)}
+.ht-ty-bg{position:absolute;inset:0;background:var(--wb-forest)}
+.ht-ty-bg::after{content:"";position:absolute;inset:0;background:var(--ht-noise);opacity:.12;mix-blend-mode:multiply}
+.ht-ty-lane{position:absolute;left:-6%;width:112%;top:36%;height:25cqw;margin-top:-12.5cqw;transform:rotate(-6deg)}
+.ht-ty-tape{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:repeating-linear-gradient(118deg,rgba(24,53,43,.07) 0 1px,transparent 1px 6px),linear-gradient(180deg,var(--wb-off),var(--wb-sage) 12%,var(--wb-sage) 86%,#c3ccb9)}
+.ht-ty-word{display:flex;color:var(--wb-forest);font-weight:800;font-stretch:75%;font-size:21cqw;line-height:1;letter-spacing:-.01em}
+.ht-ty-word i{display:block;font-style:normal;transform-origin:50% 100%}
+.ht-ty-roll{position:absolute;left:0;top:50%;visibility:hidden;opacity:0;filter:drop-shadow(0 10px 12px rgba(9,20,16,.4))}
+.ht-ty-roll .ht-face{--d:34cqw}
+.ht-ty .ht-ty-daisy{z-index:1;width:clamp(44px,13cqw,72px)}
+.ht-ty-d1{left:5%;top:6%}
+.ht-ty-d2{right:7%;top:55%}
+.ht-ty-d3{left:44%;top:3%}
+.ht-ty-foot{position:absolute;z-index:2;left:24px;right:24px;bottom:22px;display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:14px}
+.ht-ty-note{flex:1 1 220px;min-width:0}
+.ht-ty-hand{font-family:var(--ht-hand);font-size:34px;font-weight:700;line-height:1.1;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.ht-ty-sub{margin-top:4px;font-size:15px;font-weight:500;line-height:1.35}
+.ht-form .ht-ty-again{margin-left:0;background:var(--wb-off);color:var(--wb-forest);border-color:var(--wb-off)}
+.ht-form .ht-ty-again:hover{background:var(--wb-sage);border-color:var(--wb-sage)}
+.ht-form .ht-ty-again:focus-visible{outline-color:var(--wb-off)}
 .ht-foot-bar{display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;gap:24px 64px;max-width:1300px;margin:clamp(24px,3cqw,40px) auto 0;padding-top:28px;border-top:1px solid var(--wb-hairline)}
 .ht-foot-addr{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;flex:1}
 .ht-foot-addr .ht-label{margin-bottom:.2em}
