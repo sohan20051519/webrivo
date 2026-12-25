@@ -799,19 +799,19 @@ function TapeLanding({
               <legend className="ht-sr">Tell us about your project</legend>
               <input type="text" name="_honey" tabIndex={-1} autoComplete="off" aria-hidden="true" style={{ display: "none" }} />
               <div className="ht-field">
-                <label htmlFor={uid + "nm"}>Name</label>
+                <label htmlFor={uid + "nm"}>Name<span className="ht-req" aria-hidden="true"> *</span></label>
                 <input id={uid + "nm"} name="name" type="text" autoComplete="name" required value={enquiry.name} onChange={setField} placeholder="Your name" className="ht-input" />
               </div>
               <div className="ht-field">
-                <label htmlFor={uid + "ph"}>Phone number</label>
+                <label htmlFor={uid + "ph"}>Phone number<span className="ht-req" aria-hidden="true"> *</span></label>
                 <input id={uid + "ph"} name="phone" type="tel" autoComplete="tel" required pattern="[+]?[0-9 \(\)\-]{7,20}" title="Enter a valid phone number, e.g. +91 98765 43210" value={enquiry.phone} onChange={setField} placeholder="+91 98765 43210" className="ht-input" />
               </div>
               <div className="ht-field">
-                <label htmlFor={uid + "em"}>Email address</label>
+                <label htmlFor={uid + "em"}>Email address<span className="ht-req" aria-hidden="true"> *</span></label>
                 <input id={uid + "em"} name="email" type="email" autoComplete="email" required value={enquiry.email} onChange={setField} placeholder="you@example.com" className="ht-input" />
               </div>
               <div className="ht-field">
-                <label htmlFor={uid + "sv"}>Service you need</label>
+                <label htmlFor={uid + "sv"}>Service you need<span className="ht-req" aria-hidden="true"> *</span></label>
                 <select id={uid + "sv"} name="service" required value={enquiry.service} onChange={setField} className="ht-input ht-select">
                   <option value="" disabled>Choose a service</option>
                   {SERVICES.map((s) => <option key={s.num} value={s.title}>{s.title}</option>)}
@@ -819,7 +819,7 @@ function TapeLanding({
                 </select>
               </div>
               <div className="ht-field ht-field--wide">
-                <label htmlFor={uid + "dt"}>What do you need?{enquiry.service !== CUSTOM_SERVICE && " (optional)"}</label>
+                <label htmlFor={uid + "dt"}>What do you need?{enquiry.service === CUSTOM_SERVICE ? <span className="ht-req" aria-hidden="true"> *</span> : " (optional)"}</label>
                 <textarea id={uid + "dt"} name="details" rows={3} required={enquiry.service === CUSTOM_SERVICE} value={enquiry.details} onChange={setField} placeholder="Tell us what you have in mind" className="ht-input ht-textarea" />
               </div>
             </fieldset><button
@@ -830,7 +830,7 @@ function TapeLanding({
               {submitting ? "Sending…" : submitStatus === "success" ? "Sent ✓" : "Send it over"}
             </button><p className="ht-form-msg" aria-live="polite">
               {submitStatus === "success" && <span style={{ color: "var(--wb-forest)" }}>✓ Got it. We'll be in touch!</span>}
-              {submitStatus === "incomplete" && <span style={{ color: "#991b1b", fontSize: "16px" }}>Please fill in every field.</span>}
+              {submitStatus === "incomplete" && <span style={{ color: "#991b1b", fontSize: "16px" }}>Please fill in every field marked *.</span>}
               {submitStatus === "error" && <span style={{ color: "#991b1b", fontSize: "16px" }}>Failed to send. Please email support@webrivo.in</span>}
             </p>{submitStatus === "success" && sentEnquiry && <ThankYou {...sentEnquiry} brand={brand} onReset={startNewEnquiry} />}</form></div><div className="ht-word" aria-label={brand}>{Array.from(brand).map((ch, i) => <span key={i} className="ht-word-l" aria-hidden="true">{ch}<Tape kind="duct" x="50%" y="46%" w="72%" r={i % 2 ? 34 : -36} /></span>)}</div><div className="ht-foot-bar"><div className="ht-foot-addr"><div><p className="ht-label">Slv complex</p><p>Muddinapalya, Bangalore</p></div><div><p className="ht-label">Connect</p><a href="https://www.instagram.com/webrivo.in/" target="_blank" rel="noopener noreferrer">Instagram ↗</a></div></div><div className="ht-foot-meta"><p>&copy; 2026 WebRivo &mdash; Websites for local businesses.</p><a href="mailto:support@webrivo.in">support@webrivo.in</a> · <a href="tel:+919113253754">+91 91132 53754</a> · <a href="https://webrivo.in">webrivo.in</a> · <a href="https://www.instagram.com/webrivo.in/" target="_blank" rel="noopener noreferrer">@webrivo.in</a></div></div></footer></div>
 }
@@ -1057,6 +1057,7 @@ const CSS = `
 .ht-input{box-sizing:border-box;width:100%;min-width:0;height:50px;padding:0 20px;border:1px solid var(--wb-line);border-radius:var(--wb-pill);background:var(--wb-white);color:var(--wb-forest);font:inherit;font-size:16px;font-weight:500;transition:border-color .25s var(--wb-ease),box-shadow .25s var(--wb-ease)}
 .ht-input::placeholder{color:var(--wb-forest-45)}
 .ht-input:focus{border-color:var(--wb-forest);box-shadow:0 0 0 3px rgba(24,53,43,.08);outline:none}
+.ht-req{color:#991b1b}
 .ht-select{appearance:none;-webkit-appearance:none;padding-right:42px;text-overflow:ellipsis;cursor:pointer;background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='none' stroke='%2318352B' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M1 1.5l5 5 5-5'/></svg>");background-repeat:no-repeat;background-position:right 18px center}
 .ht-select:invalid{color:var(--wb-forest-70)}
 .ht-select option{color:var(--wb-forest)}
